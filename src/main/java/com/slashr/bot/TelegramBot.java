@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TelegramBot implements SmartLifecycle {
 
+    // Máximo de caracteres de uma mensagem do Telegram.
     private static final int LIMITE_MENSAGEM = 4096;
     private static final String FALHA_ITAD = "O ITAD não respondeu agora. Tente de novo em instantes.";
 
@@ -209,6 +210,7 @@ public class TelegramBot implements SmartLifecycle {
         }
     }
 
+    // Trata /add e /preco: busca o jogo e mostra os botões. No /preco, responde direto se o resultado for único.
     private void handleBusca(String chatId, long userId, String text, boolean consultaPreco) {
         String[] partes = text.split("\\s+", 2);
         if (partes.length < 2 || partes[1].isBlank()) {
@@ -245,6 +247,7 @@ public class TelegramBot implements SmartLifecycle {
         cacheBuscas.guarda(Long.parseLong(chatId), messageId, jogos);
     }
 
+    // Consulta o preço e o menor histórico de um jogo, sem criar alerta.
     private String consultaPreco(GameMatch jogo) {
         try {
             Offer oferta = buscaOfertas(List.of(jogo.id())).get(jogo.id());
@@ -262,6 +265,7 @@ public class TelegramBot implements SmartLifecycle {
                 .collect(Collectors.toMap(Offer::gameId, Function.identity(), (a, b) -> a));
     }
 
+    // Vazio quando o ITAD falha, para diferenciar "sem histórico" de "histórico indisponível".
     private Optional<Map<String, BigDecimal>> buscaHistorico(List<String> ids) {
         if (ids.isEmpty()) {
             return Optional.of(Map.of());
@@ -308,6 +312,7 @@ public class TelegramBot implements SmartLifecycle {
             String resumo = falhaPrecos ? "Preço indisponível agora"
                     : MensagemPreco.resumo(ofertas.get(jogo.id()), minimos.get(jogo.id()), historico.isEmpty());
             String linha = (i + 1) + ". " + jogo.nomeJogo() + " — " + resumo + "\n";
+            // Passou do limite: envia o que já foi montado e continua em outra mensagem.
             if (sb.length() + linha.length() > LIMITE_MENSAGEM) {
                 telegramService.sendMessage(chatId, sb.toString(), null);
                 sb = new StringBuilder(cabecalho);
@@ -374,6 +379,7 @@ public class TelegramBot implements SmartLifecycle {
         adicionaAlerta(from, chatId, messageId, clickerId, jogo.get());
     }
 
+    // Grava o alerta e depois confere se o ITAD tem preço da Steam, avisando na mesma mensagem.
     private void adicionaAlerta(JsonNode from, long chatId, long messageId, long clickerId, GameMatch jogo) {
         String chat = String.valueOf(chatId);
         String username = from.hasNonNull("username") ? from.path("username").asText() : null;

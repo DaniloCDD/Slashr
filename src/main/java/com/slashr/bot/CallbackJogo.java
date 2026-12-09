@@ -4,8 +4,12 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+/**
+ * Formato e validação comuns dos botões que carregam um jogo: "<prefixo>:<itadId>:<userId>".
+ */
 record CallbackJogo(String itadId, long userId) {
 
+    // O id do ITAD é um UUID em minúsculas.
     private static final Pattern UUID_CANONICO =
             Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
 

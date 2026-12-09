@@ -139,7 +139,7 @@ mvn test
 **Service**
 - VerificadorPrecos: É o cérebro do bot. A cada hora busca os preços de todos os jogos acompanhados e decide quem deve ser avisado.
 - DecisaoAlerta: Decide o que fazer com cada alerta: avisar, encerrar a promoção ou não fazer nada (evita mandar a mesma promoção toda hora).
-- - CalculadoraVeredito: Compara o preço atual com a faixa entre o menor preço histórico e o preço cheio e escolhe o veredito.
+- CalculadoraVeredito: Compara o preço atual com a faixa entre o menor preço histórico e o preço cheio e escolhe o veredito.
 - Veredito: As três opções de veredito: Compre, Razoável e Espere.
 - MensagemPromocao: Monta o texto da mensagem de promoção enviada no grupo.
 - MensagemPreco: Formata o preço e o veredito para o /list e o /preco.

@@ -7,12 +7,19 @@ import java.text.NumberFormat;
 import java.util.Currency;
 import java.util.Locale;
 
+/** Formata o preço atual e o veredito de um jogo, usado pelo /list e pelo /preco. */
 public final class MensagemPreco {
 
     private static final Locale PT_BR = Locale.of("pt", "BR");
 
     private MensagemPreco() {}
 
+    /**
+     * Resume um jogo em uma linha, como "R$ 12,00 — 🟢 Compre".
+     * Sem oferta da Steam mostra "Sem preço na Steam"; sem dados para o veredito, "Sem veredito".
+     *
+     * @param historicoIndisponivel true quando a consulta do menor histórico falhou (diferente de não haver histórico)
+     */
     public static String resumo(Offer oferta, BigDecimal menorHistorico, boolean historicoIndisponivel) {
         if (oferta == null) {
             return "Sem preço na Steam";
