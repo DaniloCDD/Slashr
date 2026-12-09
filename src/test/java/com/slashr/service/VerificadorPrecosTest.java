@@ -8,6 +8,8 @@ import com.slashr.model.PriceAlert;
 import com.slashr.repository.PriceAlertRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -102,12 +104,13 @@ class VerificadorPrecosTest {
         verifyNoInteractions(telegram);
     }
 
-    @Test
-    void naoNotificaNemGravaEstadoSeHistoricoDoItadFalhar() {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 500})
+    void naoNotificaNemGravaEstadoSeHistoricoDoItadFalhar(int status) {
         PriceAlert alerta = alerta(ITAD_ID, false, null);
         when(alertas.findAllComJogo()).thenReturn(List.of(alerta));
         when(coletor.precos(anyList())).thenReturn(List.of(oferta(ITAD_ID, 60)));
-        when(coletor.precoHistorico(anyList())).thenThrow(new ItadException(500, "falha no histórico"));
+        when(coletor.precoHistorico(anyList())).thenThrow(new ItadException(status, "falha no histórico"));
 
         verificador.verifica();
 

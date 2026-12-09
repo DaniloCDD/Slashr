@@ -3,16 +3,35 @@ package com.slashr.collector;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.http.client.MockClientHttpResponse;
+import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ItadPriceCollectorTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Test
+    void buscaCodificaTituloComMaisEChaves() {
+        RestClient.Builder builder = RestClient.builder().requestInterceptor((request, body, execution) -> {
+            assertThat(request.getURI().getRawQuery()).isEqualTo("title=A%2BB%7BC%7D&results=10");
+            var resposta = new MockClientHttpResponse("[]".getBytes(UTF_8), HttpStatus.OK);
+            resposta.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+            return resposta;
+        });
+        var collector = new ItadPriceCollector(builder, "chave-de-teste", "BR", 61);
+
+        assertThat(collector.busca(" A+B{C} ")).isEmpty();
+    }
 
     @Test
     void parseBuscaIgnoraIdsTitulosVaziosEDuplicados() throws Exception {
@@ -81,9 +100,12 @@ class ItadPriceCollectorTest {
     }
 
     @Test
-    void parsePrecosRetornaListaVaziaQuandoRaizNaoEArray() throws Exception {
-        assertThat(ItadPriceCollector.parsePrecos(null, 61)).isEmpty();
-        assertThat(ItadPriceCollector.parsePrecos(json("{}"), 61)).isEmpty();
+    void parsePrecosRejeitaRespostaForaDoFormatoEsperado() throws Exception {
+        JsonNode objeto = json("{}");
+        assertThatThrownBy(() -> ItadPriceCollector.parsePrecos(null, 61)).isInstanceOf(ItadException.class);
+        assertThatThrownBy(() -> ItadPriceCollector.parsePrecos(objeto, 61)).isInstanceOf(ItadException.class);
+        assertThat(ItadPriceCollector.parsePrecos(json("[]"), 61)).isEmpty();
+        assertThat(ItadPriceCollector.parsePrecos(json("[{\"id\":\"game-1\",\"deals\":[]}]"), 61)).isEmpty();
     }
 
     @Test
@@ -114,10 +136,11 @@ class ItadPriceCollectorTest {
     }
 
     @Test
-    void parseMenorHistoricoRetornaMapaVazioParaRaizInvalida() throws Exception {
-        assertThat(ItadPriceCollector.parseMenorHistorico(null, 61)).isEmpty();
+    void parseMenorHistoricoDistingueListaVaziaDeRespostaInvalida() throws Exception {
+        JsonNode objeto = json("{}");
+        assertThatThrownBy(() -> ItadPriceCollector.parseMenorHistorico(null, 61)).isInstanceOf(ItadException.class);
+        assertThatThrownBy(() -> ItadPriceCollector.parseMenorHistorico(objeto, 61)).isInstanceOf(ItadException.class);
         assertThat(ItadPriceCollector.parseMenorHistorico(json("[]"), 61)).isEmpty();
-        assertThat(ItadPriceCollector.parseMenorHistorico(json("{}"), 61)).isEmpty();
     }
 
     @Test

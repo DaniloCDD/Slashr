@@ -18,7 +18,7 @@ class MensagemPromocaoTest {
     }
 
     @Test void formataDinheiroEmReais() {
-        assertEquals("R$ 1.234,50", MensagemPromocao.dinheiro(new BigDecimal("1234.50"), "BRL"));
+        assertEquals("R$ 1.234,50", MensagemPreco.dinheiro(new BigDecimal("1234.50"), "BRL"));
     }
 
     @Test void escapaTituloEMantemUrlSemAlterar() {

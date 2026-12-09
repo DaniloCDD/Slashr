@@ -37,7 +37,8 @@ class CallbackAddTest {
     void parseIgnoraLixo() {
         assertThat(CallbackAdd.parse(null)).isEmpty();
         assertThat(CallbackAdd.parse("")).isEmpty();
-        assertThat(CallbackAdd.parse(CallbackRemove.PREFIXO + ID + ":1")).isEmpty();      // prefixo de outro comando
+        assertThat(CallbackAdd.parse("rem:" + ID + ":1")).isEmpty();
+        assertThat(CallbackAdd.parse("preco:" + ID + ":1")).isEmpty();
         assertThat(CallbackAdd.parse(CallbackAdd.PREFIXO + ID)).isEmpty();                // faltou o usuário
         assertThat(CallbackAdd.parse(CallbackAdd.PREFIXO + ID + ":1:extra")).isEmpty();   // sobrou parte
         assertThat(CallbackAdd.parse(CallbackAdd.PREFIXO + ":1-1-1-1-1:1")).isEmpty();          // UUID "estranho" que o fromString aceitaria

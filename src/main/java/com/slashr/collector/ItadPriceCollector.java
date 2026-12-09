@@ -57,9 +57,9 @@ public class ItadPriceCollector implements PriceCollector {
         }
         JsonNode root = executa(() -> http.get()
                 .uri(b -> b.path("/games/search/v1")
-                        .queryParam("title", nomeJogo.trim())
+                        .queryParam("title", "{title}")
                         .queryParam("results", MAX_BUSCA)
-                        .build())
+                        .build(nomeJogo.trim()))
                 .retrieve()
                 .body(JsonNode.class));
         return parseBusca(root);
@@ -117,8 +117,10 @@ public class ItadPriceCollector implements PriceCollector {
     }
 
     static List<Offer> parsePrecos(JsonNode root, int lojaSteam) {
+        if (root == null || !root.isArray()) {
+            throw new ItadException(0, "Resposta de preços do ITAD fora do formato esperado");
+        }
         List<Offer> out = new ArrayList<>();
-        if (root == null || !root.isArray()) return out;
         for (JsonNode jogo : root) {
             String id = jogo.path("id").asText("");
             if (id.isBlank()) continue;
@@ -137,8 +139,10 @@ public class ItadPriceCollector implements PriceCollector {
     }
 
     static Map<String, BigDecimal> parseMenorHistorico(JsonNode root, int lojaSteam) {
+        if (root == null || !root.isArray()) {
+            throw new ItadException(0, "Resposta de histórico do ITAD fora do formato esperado");
+        }
         Map<String, BigDecimal> out = new HashMap<>();
-        if (root == null || !root.isArray()) return out;
         for (JsonNode jogo : root) {
             String id = jogo.path("id").asText("");
             if (id.isBlank()) continue;

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.slashr.collector.GameMatch;
 import com.slashr.collector.ItadException;
+import com.slashr.collector.Offer;
 import com.slashr.collector.PriceCollector;
 import com.slashr.service.AlertaService;
 import com.slashr.service.TelegramService;
@@ -11,7 +12,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.*;
@@ -102,14 +105,97 @@ class TelegramBotTest {
     }
 
     @Test
-    void listEnumeraJogosAcompanhados() throws Exception {
+    void listMostraPrecoEVereditoDosJogosAcompanhados() throws Exception {
+        String celeste = "118d937f-1b2c-7a3d-8e4f-5a6b7c8d9e0f";
         when(alertas.alertasDaPessoa(CHAT_ID, USER_ID)).thenReturn(List.of(
-                new GameMatch(ID, "Hades"), new GameMatch("118d937f-1b2c-7a3d-8e4f-5a6b7c8d9e0f", "Celeste")));
+                new GameMatch(ID, "Hades"), new GameMatch(celeste, "Celeste")));
+        when(collector.precos(List.of(ID, celeste))).thenReturn(List.of(ofertaHades()));
+        when(collector.precoHistorico(List.of(ID))).thenReturn(Map.of(ID, new BigDecimal("10.00")));
 
         process(message("/list"));
 
         verify(telegram).sendMessage(eq(String.valueOf(CHAT_ID)), argThat(text ->
-                text.contains("1. Hades") && text.contains("2. Celeste")), isNull());
+                text.contains("1. Hades — R$ 12,00 — 🟢 Compre")
+                        && text.contains("2. Celeste — Sem preço na Steam")), isNull());
+    }
+
+    @Test
+    void listMostraPrecoMesmoQuandoHistoricoFalha() throws Exception {
+        when(alertas.alertasDaPessoa(CHAT_ID, USER_ID)).thenReturn(List.of(new GameMatch(ID, "Hades")));
+        when(collector.precos(List.of(ID))).thenReturn(List.of(ofertaHades()));
+        when(collector.precoHistorico(List.of(ID))).thenThrow(new ItadException(429, "limite"));
+
+        process(message("/list"));
+
+        verify(telegram).sendMessage(eq(String.valueOf(CHAT_ID)),
+                contains("Hades — R$ 12,00 — Histórico indisponível agora"), isNull());
+    }
+
+    @Test
+    void listInformaQuandoConsultaDePrecosFalha() throws Exception {
+        when(alertas.alertasDaPessoa(CHAT_ID, USER_ID)).thenReturn(List.of(new GameMatch(ID, "Hades")));
+        when(collector.precos(List.of(ID))).thenThrow(new ItadException(0, "Resposta inválida"));
+
+        process(message("/list"));
+
+        verify(telegram).sendMessage(eq(String.valueOf(CHAT_ID)),
+                contains("Hades — Preço indisponível agora"), isNull());
+        verify(collector, never()).precoHistorico(anyList());
+    }
+
+    @Test
+    void precoConsultaTituloExatoSemCriarAlerta() throws Exception {
+        when(collector.busca("Hades")).thenReturn(List.of(
+                new GameMatch("118d937f-1b2c-7a3d-8e4f-5a6b7c8d9e0f", "Hades II"), new GameMatch(ID, "Hades")));
+        when(collector.precos(List.of(ID))).thenReturn(List.of(ofertaHades()));
+        when(collector.precoHistorico(List.of(ID))).thenReturn(Map.of(ID, new BigDecimal("10.00")));
+
+        process(message("/preco@SlashrBot Hades"));
+
+        verify(telegram).sendMessage(String.valueOf(CHAT_ID), "Hades — R$ 12,00 — 🟢 Compre", null);
+        verifyNoInteractions(alertas, cache);
+    }
+
+    @Test
+    void precoDistingueHistoricoVazioDeFalhaNaConsulta() throws Exception {
+        when(collector.busca("Hades")).thenReturn(List.of(new GameMatch(ID, "Hades")));
+        when(collector.precos(List.of(ID))).thenReturn(List.of(ofertaHades()));
+        when(collector.precoHistorico(List.of(ID))).thenReturn(Map.of())
+                .thenThrow(new ItadException(0, "Resposta inválida"));
+
+        process(message("/preco Hades"));
+        process(message("/preco Hades"));
+
+        verify(telegram).sendMessage(String.valueOf(CHAT_ID), "Hades — R$ 12,00 — Sem veredito", null);
+        verify(telegram).sendMessage(String.valueOf(CHAT_ID),
+                "Hades — R$ 12,00 — Histórico indisponível agora", null);
+        verifyNoInteractions(alertas);
+    }
+
+    @Test
+    void precoConsultaSomenteOJogoEscolhidoNaBuscaAmbigua() throws Exception {
+        GameMatch jogo = new GameMatch(ID, "Hades");
+        List<GameMatch> jogos = List.of(jogo,
+                new GameMatch("118d937f-1b2c-7a3d-8e4f-5a6b7c8d9e0f", "Hades II"));
+        when(collector.busca("Hade")).thenReturn(jogos);
+        when(cache.acha(CHAT_ID, MESSAGE_ID, ID)).thenReturn(Optional.of(jogo));
+        String escolha = "preco:" + ID + ":" + USER_ID;
+
+        process(message("/preco Hade"));
+        verify(telegram).sendMessage(eq(String.valueOf(CHAT_ID)), contains("Qual destes?"),
+                argThat(teclado -> teclado.toString().contains(escolha)));
+        verify(cache).guarda(CHAT_ID, MESSAGE_ID, jogos);
+        verify(collector, never()).precos(anyList());
+
+        process(callback(escolha, USER_ID + 1));
+        verify(telegram).answerCallbackQuery("cb-1", "Só quem pediu pode escolher.");
+        verify(collector, never()).precos(anyList());
+
+        process(callback(escolha, USER_ID));
+        verify(collector).precos(List.of(ID));
+        verify(telegram).editMessageText(String.valueOf(CHAT_ID), MESSAGE_ID, "Hades — Sem preço na Steam");
+        verify(collector, never()).precoHistorico(anyList());
+        verifyNoInteractions(alertas);
     }
 
     @Test
@@ -144,11 +230,40 @@ class TelegramBotTest {
         GameMatch jogo = new GameMatch(ID, "Hades");
         when(cache.acha(CHAT_ID, MESSAGE_ID, ID)).thenReturn(Optional.of(jogo));
         when(alertas.adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo)).thenReturn(AlertaService.Resultado.ADICIONADO);
+        when(collector.precos(List.of(ID))).thenReturn(List.of(ofertaHades()));
 
         process(callback("add:" + ID + ":" + USER_ID, USER_ID, "ana"));
 
         verify(alertas).adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo);
         verify(telegram).editMessageText(String.valueOf(CHAT_ID), MESSAGE_ID, "Acompanhando: Hades");
+    }
+
+    @Test
+    void callbackAddSalvaAlertaEAvisaQuandoJogoEstaSemPreco() throws Exception {
+        GameMatch jogo = new GameMatch(ID, "Pacote");
+        when(cache.acha(CHAT_ID, MESSAGE_ID, ID)).thenReturn(Optional.of(jogo));
+        when(alertas.adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo)).thenReturn(AlertaService.Resultado.ADICIONADO);
+        when(collector.precos(List.of(ID))).thenReturn(List.of());
+
+        process(callback("add:" + ID + ":" + USER_ID, USER_ID));
+
+        verify(alertas).adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo);
+        verify(telegram).editMessageText(eq(String.valueOf(CHAT_ID)), eq(MESSAGE_ID),
+                contains("Acompanhando: Pacote\nO IsThereAnyDeal não retornou um preço da Steam para este item."));
+    }
+
+    @Test
+    void callbackAddMantemAlertaQuandoConsultaDePrecoFalha() throws Exception {
+        GameMatch jogo = new GameMatch(ID, "Pacote");
+        when(cache.acha(CHAT_ID, MESSAGE_ID, ID)).thenReturn(Optional.of(jogo));
+        when(alertas.adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo)).thenReturn(AlertaService.Resultado.ADICIONADO);
+        when(collector.precos(List.of(ID))).thenThrow(new ItadException(0, "Resposta inválida"));
+
+        process(callback("add:" + ID + ":" + USER_ID, USER_ID));
+
+        verify(alertas).adiciona(CHAT_ID, USER_ID, "Ana", "ana", jogo);
+        verify(telegram).editMessageText(String.valueOf(CHAT_ID), MESSAGE_ID,
+                "Acompanhando: Pacote\nNão consegui conferir o preço agora.");
     }
 
     @Test
@@ -168,6 +283,10 @@ class TelegramBotTest {
 
         verify(cache).remove(CHAT_ID, MESSAGE_ID);
         verify(telegram).editMessageText(String.valueOf(CHAT_ID), MESSAGE_ID, "Cancelado.");
+    }
+
+    private Offer ofertaHades() {
+        return new Offer(ID, null, new BigDecimal("12.00"), new BigDecimal("30.00"), "BRL", 60, "https://example.com");
     }
 
     private void process(String source) throws Exception {
