@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 
 /**
- * Guarda em memória os resultados da busca do /add.
+ * Guarda em memória os resultados da busca do /add e do /preco.
  * Evita consultar a API novamente quando o usuário escolhe o jogo.
  * Entradas expiram em 10 minutos e são limpas a cada nova gravação.
  */

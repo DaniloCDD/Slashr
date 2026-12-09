@@ -21,6 +21,10 @@ public final class TecladoEscolhaJogo {
         return monta(jogos,userId, id -> CallbackAdd.formata(id, userId));
     }
 
+    public static Map<String, Object> montaConsultaPreco(List<GameMatch> jogos, long userId) {
+        return monta(jogos, userId, id -> CallbackPreco.formata(id, userId));
+    }
+
     public static Map<String, Object> montaRemocao(List<GameMatch> jogos, long userId) {
         return monta(jogos,userId, id -> CallbackRemove.formata(id, userId));
     }

@@ -3,19 +3,15 @@ package com.slashr.service;
 import com.slashr.collector.Offer;
 
 import java.math.BigDecimal;
-import java.text.NumberFormat;
-import java.util.Currency;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
+import static com.slashr.service.MensagemPreco.dinheiro;
 
 /**
  * Monta o texto HTML da mensagem de promoção enviada ao grupo.
  */
 public final class MensagemPromocao {
-
-    private static final Locale PT_BR = Locale.of("pt", "BR");
 
     public record Mencao(long telegramUserId, String firstName, String username) {}
 
@@ -63,16 +59,6 @@ public final class MensagemPromocao {
         }
         String nome = (m.firstName() == null || m.firstName().isBlank()) ? "usuário" : m.firstName();
         return "<a href=\"tg://user?id=" + m.telegramUserId() + "\">" + escapa(nome) + "</a>";
-    }
-
-    static String dinheiro(BigDecimal valor, String moeda) {
-        NumberFormat nf = NumberFormat.getCurrencyInstance(PT_BR);
-        try {
-            nf.setCurrency(Currency.getInstance(moeda));
-        } catch (IllegalArgumentException | NullPointerException e) {
-            //Moeda desconhecida, então, vai manter o formato padrão do real.
-        }
-        return nf.format(valor).replace('\u00A0', ' ');
     }
 
     // Escapa os caracteres especiais do parse_mode HTML do Telegram.

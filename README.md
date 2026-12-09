@@ -14,11 +14,13 @@ ele manda uma mensagem marcando a pessoa e dizendo se vale a pena comprar ou nã
 | Comando | O que faz |
 |---|---|
 | `/start` | Mostra a apresentação do bot e a lista de comandos |
-| `/add nome do jogo` | Busca o jogo e mostra botões para escolher qual acompanhar |
-| `/list` | Mostra os jogos que você acompanha |
+| `/add nome do jogo` | Busca um jogo para acompanhar e avisa se ele está sem preço na Steam |
+| `/list` | Mostra o preço atual e o veredito dos jogos que você acompanha |
+| `/preco nome do jogo` | Consulta o preço atual e o veredito sem criar um alerta |
 | `/remove [nome]` | Mostra botões para escolher qual jogo deixar de acompanhar. Com o nome, filtra a lista |
 
 Toda lista de botões tem um botão **Cancelar**, e só quem pediu pode clicar nos botões.
+Se o jogo está sem preço na Steam, o `/add` salva o alerta. O bot precisa de um preço disponível para avisar sobre promoções.
 
 O bot confere os preços **de hora em hora**. Quando um jogo entra em promoção, ele compara o preço atual com a faixa entre o menor preço histórico e o preço cheio, e dá um veredito:
 
@@ -108,8 +110,10 @@ mvn test
 
 **Bot**
 - TelegramBot: É o responsável por receber as mensagens do usuário e responder aos comandos e aos cliques nos botões.
-- TecladoEscolhaJogo: Monta os botões de escolha do jogo ao usuário (no /add e no /remove), sempre com um botão "Cancelar" no final.
-- CallbackAdd: Define e valida o texto escondido dentro de cada botão do /add, ou seja, envia a escolha do usuário.
+- TecladoEscolhaJogo: Monta os botões de escolha do jogo no /add, /preco e /remove, com um botão "Cancelar" no final.
+- CallbackAdd: Representa a escolha enviada pelos botões do /add.
+- CallbackPreco: Representa a escolha enviada pelos botões do /preco.
+- CallbackJogo: Valida e formata os dados dos botões do /add e do /preco.
 - CallbackRemove: Igual ao CallbackAdd, mas para os botões do /remove.
 - CallbackCancelar: Define e valida o texto escondido no botão "Cancelar".
 - CacheBuscas: Guarda na memória, durante 10 minutos, os resultados da busca.
@@ -138,6 +142,7 @@ mvn test
 - - CalculadoraVeredito: Compara o preço atual com a faixa entre o menor preço histórico e o preço cheio e escolhe o veredito.
 - Veredito: As três opções de veredito: Compre, Razoável e Espere.
 - MensagemPromocao: Monta o texto da mensagem de promoção enviada no grupo.
+- MensagemPreco: Formata o preço e o veredito para o /list e o /preco.
 - AlertaService: Cria, lista e remove os alertas de cada pessoa.
 - TelegramService: Faz as chamadas para a API do Telegram (receber mensagens, enviar mensagens e editar mensagens).
 
